@@ -1,36 +1,61 @@
-# TikTok LIVE Studio — 60-Second Freeze Fix
+# TikTok LIVE Studio — Freeze Fix & Toolkit (v2.0.0)
 
-A small, self-contained Windows PowerShell patcher that eliminates the recurring **60-second 50–80 ms game freeze / stutter** caused by **TikTok LIVE Studio (TTLS)** running in the background (even with an empty scene and without streaming).
+Fixes the recurring **60-second game freeze / stutter** caused by **TikTok LIVE Studio (TTLS)**, plus optional 1-key fixes for **AI process GPU spikes**, **silent background updates**, **Windows 11 blank/white screens**, and **scene backups**.
 
-Zero dependencies (no Python, no `.exe`, no third-party binaries) — just plain, auditable PowerShell (`ttls-60s-freeze-fix.ps1`) and a double-click launcher (`RUN_FIX.bat`).
+No installers, no Python, no `.exe` files — just plain, readable PowerShell (`ttls-toolkit.ps1`) and a double-click launcher (`RUN_TOOLKIT.bat`).
 
 ![Before vs After Frametime](assets/before_after_frametime.png)
 
 ---
 
-## Root Cause (What the Bug Actually Does)
+## Quick Start (3 Steps)
 
-Inside TikTok LIVE Studio's Electron main bundle (`<version>\resources\app\electron\main-bundle.js`), TTLS starts a hardcoded **60-second `setInterval()`** that polls power status and calls the native SDK RPC `ls_config.GetMonitorInfos` via `MediaSDK_Server.exe`:
+1. **Close TikTok LIVE Studio completely** — right-click its icon in the Windows system tray -> **Quit**.
+2. Click **Code -> Download ZIP** (or download the latest **Release**) and extract the folder.
+3. Double-click **`RUN_TOOLKIT.bat`**, then press the key for the fix you want (press **`[1]`** for the safe 60s freeze fix, or **`[A]`** to apply all 3 patches at once).
 
-```js
-// Unpatched (v1.41.2 minified example; identifiers change across builds):
-function sGn() {
-  cxe(), $Z(), uvt = setInterval(() => { cxe(), $Z() }, 1e3 * 60);
-}
-```
+> **Installed in `Program Files`?** Right-click `RUN_TOOLKIT.bat` and choose **Run as administrator** (also needed if you use `[4]` to repair the Windows registry). Installs in `%LocalAppData%` or custom drives don't need admin rights.
 
-Every **60.00 seconds**, `ls_config.GetMonitorInfos` triggers a synchronous display/monitor enumeration inside `MediaSDK_Server.exe` (logged as `ThreadMonitor::OnFrameEnd more than 50ms`). On Windows, this blocks the display/graphics pipeline for **~50–80 ms**, causing a sharp freeze/stutter in low-latency games (especially OpenGL titles like **osu! Stable**), even when:
-- the scene is completely empty (0 sources),
-- you are not streaming,
-- HAGS, MPO, Process Lasso, AI filters, or `--disable-gpu` have already been tried.
+<details>
+<summary><strong>Windows SmartScreen warning ("Windows protected your PC")? Click here</strong></summary>
 
-### What This Fix Does
-This patcher **does not delete any functions** or modify Windows, drivers, or game files. It only changes that single `setInterval` period from **60 seconds** (`1e3*60` / `60000` / `6e4`) to **6 hours** (`216e5` = `21,600,000 ms`, safely below the 32-bit timer overflow limit).
+Windows shows SmartScreen on unsigned `.bat` / `.ps1` files downloaded from GitHub because they aren't signed with a paid commercial certificate.
 
-### Does This Affect Every PC?
-The 60-second `ls_config.GetMonitorInfos` poll runs in every TikTok LIVE Studio installation, **but its real-world impact is setup-dependent (PC by PC)**. On some GPU/driver/monitor/fullscreen combinations it triggers a harsh 50–80 ms freeze every minute, while on other setups it passes quietly with little to no noticeable stutter.
+- **Inspect first:** Both `RUN_TOOLKIT.bat` and `ttls-toolkit.ps1` are plain text — right-click and open them in **Notepad** to inspect every line.
+- **Run safely:** Click **More info -> Run anyway**, or unblock them once in PowerShell:
+  ```powershell
+  Unblock-File .\RUN_TOOLKIT.bat, .\ttls-toolkit.ps1
+  ```
+</details>
 
-If you are getting rhythmic ~60-second hitches or freezes while TTLS is open, this fix targets that exact cause. If TTLS already runs smoothly on your machine, you don't need it.
+---
+
+## What Each Key Does
+
+Double-clicking `RUN_TOOLKIT.bat` opens one simple menu showing live `[ON ]` / `[OFF]` / `[OK ]` status badges:
+
+| Key | Option | What it does |
+| :---: | --- | --- |
+| **`[1]`** | **60s Lag/Freeze Fix** | Stops the 1-minute game stutter by changing TTLS's 60-second monitor check to 6 hours. Safe default — disables zero features. |
+| **`[2]`** | **Stop AI Process (AISDK)** *(Opt-in)* | Stops `AISDK_Server.exe` from launching/respawning and spiking GPU usage. **Tradeoff:** disables optional Auto-Bleep, VLM Highlights, and Gesture/Body Vibe Triggers (camera beauty filters & Go LIVE still work normally). |
+| **`[3]`** | **Block Silent Background Updates** *(Opt-in)* | Stops TTLS from polling and silently overwriting itself mid-session (`--back-update`). **Tradeoff:** normal startup updates (`--front-update`) still trigger when TikTok pushes a new release so you won't get locked out by `version_too_low`. |
+| **`[A]`** | **Apply All 3 Fixes** | Turns `[1]`, `[2]`, and `[3]` ON together in one step. |
+| **`[R]`** | **Undo All Fixes** | Restores your exact untouched original TTLS file from the automatic backup. |
+| **`[4]`** | **Fix Blank/White Screen Bug** | Checks and repairs the Windows 11 `.json` registry entry (`application/json`) that causes a blank TTLS window (saves a `.reg` backup first). |
+| **`[5]`** | **Backup Scenes & Settings** | Backs up your layouts and settings (`services.json` & `localStore.json`) with SHA-256 verification. **Never touches `login.json` or account credentials.** |
+| **`[6]`** | **Restore Scenes Backup** | Restores a saved scene/settings backup if TTLS configs ever get corrupted (close TTLS first; never touches `login.json`). |
+| **`[7]`** | **Technical Status Report** | Full read-only report of patch anchors, SHA-256 hashes, Windows `.json` registry, and config health. |
+| **`[8]`** | **Change Install Folder** | Pick another TTLS folder or drag-and-drop your install folder, `.exe`, shortcut, or `main-bundle.js`. |
+
+---
+
+## Quick FAQ & Safety
+
+- **Is it safe and reversible?** Yes — before changing anything, an untouched backup (`main-bundle.js.bak`) is saved automatically. Press **`[R]`** anytime to restore the exact original file.
+- **What happens when TikTok LIVE Studio updates?** Updates replace `main-bundle.js` with a fresh copy. Just close TTLS and run `RUN_TOOLKIT.bat` again — the script dynamically locates the targets without hardcoded names (and aborts safely with zero changes if TikTok ever fixes or rewrites them).
+- **Does it touch my games or TikTok login?** Never. Game files (like `osu!.exe`), GPU drivers, and `login.json` are never read or modified.
+- **Does this affect every PC?** The 60-second `ls_config.GetMonitorInfos` poll runs in every TTLS install, **but real-world impact is setup-dependent (PC by PC)**. On some GPU/driver/monitor/fullscreen combos it causes a harsh 50–80 ms freeze every minute; on others it passes quietly. If TTLS already runs smoothly on your PC, you don't need this.
+- **Tip for lower GPU overhead while gaming:** Click TTLS's built-in bottom-toolbar **"Turn Off LIVE Preview"** button (in PresentMon testing it dropped `MsRenderPresentLatency` P99 from `0.56 ms` to `0.21 ms`, matching Minimized `0.22 ms`, without having to minimize the window).
 
 ---
 
@@ -52,74 +77,78 @@ Measured with **Intel PresentMon 2.6.1** (180 seconds continuous gameplay per ru
 >
 > \*\* **Run E** was a real live broadcast at **1920×1080 @ 60 FPS, 5500 kbps, NVIDIA H265 (NVENC)** with active 60 FPS osu! game capture, USB webcam, overlay, Discord voice chat in background, **main TTLS window minimized**, and the **floating TTLS chat window visible on the 2nd monitor**.
 
-**Tip for best smoothness:** In addition to applying this fix, **minimize the main TikTok LIVE Studio window** while playing (keeping the floating chat popout on a second monitor does not hurt frame pacing). Leaving the full TTLS preview UI open triggers separate ~30 Hz GPU preemption micro-stalls on Windows.
-
 ---
 
-## How to Use
+## Advanced & Technical Info
 
-1. **Close TikTok LIVE Studio completely** (right-click its icon in the Windows system tray -> Quit, and make sure no background `MediaSDK_Server.exe` remains).
-2. Click the green **Code** button -> **Download ZIP** (or grab the latest ZIP from **Releases**) and extract it to a folder.
-3. Double-click **`RUN_FIX.bat`**:
-    - **`[1] Apply Fix`** — verifies anchors, saves an untouched `.bak` backup, applies the single-site `60s -> 6h` patch, and prints a diff + SHA-256 hash.
-    - **`[2] Restore Backup`** — restores the exact original `main-bundle.js` from `.bak` and verifies SHA-256.
-    - **`[3] Check Status (Dry-Run)`** — read-only check showing whether your install is unpatched or already patched.
-    - **`[4] Change Target`** — manually enter or drag-and-drop any TTLS folder, `.exe`, `.lnk` shortcut, or `main-bundle.js` (auto-detection checks Windows Registry, Desktop/Start Menu `.lnk` shortcuts, and standard/fixed-drive paths automatically).
+<details>
+<summary><strong>How It Works Under the Hood (Technical Details, Anchors & Safety Architecture)</strong></summary>
 
-> **Protected folder note:** If TikTok LIVE Studio is installed under `C:\Program Files\...`, Windows requires elevation to write there — right-click `RUN_FIX.bat` and choose **Run as administrator**. Installs under `%LocalAppData%` or user-writable folders do **not** require admin rights.
+### 60s Freeze Root Cause (`main-bundle.js`)
+Inside `<version>\resources\app\electron\main-bundle.js`, TTLS starts a hardcoded **60-second `setInterval()`** that polls power status and invokes the native SDK RPC `ls_config.GetMonitorInfos` via `MediaSDK_Server.exe`:
 
-### Windows SmartScreen Notice
-When you download a `.zip` containing unsigned `.bat` / `.ps1` scripts from GitHub, Windows Defender SmartScreen may display a blue **"Windows protected your PC"** warning. This happens because the scripts are not signed with a paid commercial code-signing certificate (Mark-of-the-Web).
-
-- **Verify it yourself first:** Both `RUN_FIX.bat` and `ttls-60s-freeze-fix.ps1` are 100% plain-text, un-obfuscated source files — right-click either file and open it in **Notepad** to inspect every single line before running.
-- **How to run safely:** Click **More info -> Run anyway**, *or* unblock the extracted files once in PowerShell:
-  ```powershell
-  Unblock-File .\RUN_FIX.bat, .\ttls-60s-freeze-fix.ps1
-  ```
-
-### CLI Usage (Optional)
-```powershell
-# Read-only status check
-powershell -NoProfile -ExecutionPolicy Bypass -File .\ttls-60s-freeze-fix.ps1 -Check
-
-# Apply fix non-interactively
-powershell -NoProfile -ExecutionPolicy Bypass -File .\ttls-60s-freeze-fix.ps1 -Apply
-
-# Revert to original backup
-powershell -NoProfile -ExecutionPolicy Bypass -File .\ttls-60s-freeze-fix.ps1 -Revert
-
-# Target a specific folder or file explicitly
-powershell -NoProfile -ExecutionPolicy Bypass -File .\ttls-60s-freeze-fix.ps1 -Check -BundlePath "C:\Path\To\TikTok LIVE Studio"
+```js
+// Unpatched (v1.41.2 minified example; identifiers change across builds):
+function sGn() {
+  cxe(), $Z(), uvt = setInterval(() => { cxe(), $Z() }, 1e3 * 60);
+}
 ```
 
-### After a TikTok LIVE Studio Update
-Future TTLS updates install a fresh `main-bundle.js`. Simply close TTLS and run `RUN_FIX.bat` again — the script dynamically re-resolves minified symbols from stable unminified anchors:
-1. `ls_config.GetMonitorInfos` -> resolves the monitor RPC helper function.
-2. `[getMonitorInfo] error:` -> resolves the async polling wrapper calling that RPC.
-3. `stopCollectPowerAndMonitor` -> cross-validates the timer handle variable via `clearInterval(...)`.
-4. Matches the exact `setInterval(...)` call and **refuses to touch the file unless there is exactly 1 unambiguous match**.
+Every **60.00 seconds**, `ls_config.GetMonitorInfos` triggers synchronous monitor enumeration inside `MediaSDK_Server.exe` (logged as `ThreadMonitor::OnFrameEnd more than 50ms`), stalling the display/graphics pipeline for ~50–80 ms. Patch `[1]` changes only that interval to `216e5` (6 hours, safely below the 32-bit timer overflow limit).
 
----
+### Dynamic Anchor Resolution (Zero Hardcoded Minified Names)
+Every JS patch module resolves targets dynamically from stable unminified strings and enforces a **strict unique-match gate (`count == 1`)** before modifying anything:
+- **`Freeze60s`:** `ls_config.GetMonitorInfos` -> `[getMonitorInfo] error:` -> `stopCollectPowerAndMonitor` (`clearInterval`) -> exact `setInterval(..., 60s|216e5)`.
+- **`DisableAISDK`:** `AI_API_IsServerAlive(){return!1}` + `AI_API_Initialize(){return!1}` (resolves TTLS's own macOS `< 13.4` no-op stub object) -> cross-validated against `process.getSystemVersion()` + `require("./aisdk/libAISDK_Client.node")` + `require("./aisdk/AISDK_Client.node")`. Wraps return in a reversible tagged short-circuit (`/*TTLS_FIX_AISDK_OFF*/<stub>||(<orig>)`).
+- **`BlockSilentUpdate`:** Anchored on `[Updater] startPollingUpdateCheck` + `startPreDownload` + `setInterval` (blocks background polling) AND `--back-update` + `--front-update` + `app_shell_cache_8311` (cross-validates `async silentInstall(<p>)` param and guards `if(<p>)return;`, preserving foreground `--front-update`).
 
-## Safety Guarantees
+### Safety Architecture & Compatibility
+- **Atomic all-or-nothing writes:** Computes and self-verifies all module transforms in memory before writing via temp file + atomic replace (preserving exact UTF-8 no-BOM encoding).
+- **Protected `.bak` & update rotation:** `main-bundle.js.bak` is never overwritten with a patched file. If an in-place TTLS update replaces `main-bundle.js` with a fresh unpatched build, the old `.bak` is archived by SHA-256 and `main-bundle.js.bak` updates to the new stock original.
+- **Process & tray guard:** Refuses to edit `main-bundle.js` or restore configs while `TikTok LIVE Studio`, `MediaSDK_Server`, `AISDK_Server`, or any executable from the TTLS install folder is running.
+- **Compatibility:** Tested on **TikTok LIVE Studio `v1.41.2`**; works on both **Windows PowerShell 5.1** (`JavaScriptSerializer`) and **PowerShell 7+ / `pwsh`** (`System.Text.Json.JsonDocument`).
 
-- **Strict unique-match gate:** If `0` or `>1` matches are found (e.g., if TikTok officially fixes or refactors the timer), the script aborts cleanly with zero file changes.
-- **Idempotent & update-safe backups:** Running Apply on an already-patched file never touches `main-bundle.js` or `.bak`. If an in-place TTLS update replaces `main-bundle.js` with a fresh unpatched version in the same folder, the previous `.bak` is archived by SHA-256 and `main-bundle.js.bak` is updated to the new unpatched original so `Restore Backup` always matches your installed version.
-- **Process & tray guard:** Refuses to modify files while `TikTok LIVE Studio`, `MediaSDK_Server`, `AISDK_Server`, or any executable running from the TTLS install directory is still open (including system tray).
-- **Clean permission check:** Checks write access upfront and gives a clear "Run as administrator" instruction instead of crashing on protected folders like `Program Files`.
+</details>
 
----
+<details>
+<summary><strong>Command-Line (CLI) Automation & Flags (Optional — not needed when using RUN_TOOLKIT.bat)</strong></summary>
 
-## Under Investigation (v2.0 Roadmap)
+> Regular users do **not** need any commands — just double-click **`RUN_TOOLKIT.bat`** and press `[1]`–`[8]`. The CLI switches below are optional for scripting or automation.
 
-The following community-reported TikTok LIVE Studio issues are currently under investigation for a potential modular v2.0 patcher (**not promised until verified with reproducible tests**):
+Run via `powershell -NoProfile -ExecutionPolicy Bypass -File .\ttls-toolkit.ps1 <flags>` (or `RUN_TOOLKIT.bat <flags>`):
 
-- **`AISDK_server` high GPU usage (70–100%)** and automatic process respawning even when AI/beauty filters are disabled.
-- **30 Hz preview & open-window micro-stalls** — testing whether TTLS's built-in "Turn Off LIVE Preview" toggle fully eliminates the ~30 Hz GPU stalls compared to minimizing, and investigating open-window UI throttling / Co-Host auto-reenable behavior.
-- **One-click Windows diagnostics/fixes** for common TTLS breakages (the Windows 11 `.json` MIME registry blank-UI bug and corrupted scene/source configs causing startup/runtime freezes).
-- **Forced silent auto-updates** and **hidden audio processing flags**.
+| Flag | Action |
+| --- | --- |
+| `-Check` | Read-only dry-run: inspects all 3 JS modules + compact diagnostics summary |
+| `-Apply` | Applies Core `Freeze60s` fix (leaves already-applied opt-in modules untouched) |
+| `-All` | 1-flag shorthand equivalent to `-Apply -DisableAISDK -BlockSilentUpdate` |
+| `-Revert` | Restores full untouched stock `main-bundle.js` from `.bak` + SHA-256 verification |
+| `-DisableAISDK` / `-EnableAISDK` | Toggle the `AISDK_Server.exe` kill-switch module ON / OFF |
+| `-BlockSilentUpdate` / `-AllowSilentUpdate` | Toggle silent background update blocking ON / OFF |
+| `-DisableFreeze60s` | Toggle `Freeze60s` OFF individually (restores original timer expression) |
+| `-Diagnostics` | Read-only external check (Win11 `.json` MIME hives + `TTStore` JSON health) |
+| `-FixJsonMime` | Backs up prior registry values (`.reg`) and repairs `.json` `Content Type` -> `application/json` |
+| `-BackupConfig` | Timestamped SHA-256 backup of `services.json` & `localStore.json` (never `login.json`) |
+| `-RestoreConfig` | Restores newest verified config backup (takes a pre-restore snapshot; requires TTLS closed) |
+| `-BundlePath "<path>"` | Explicit target TTLS folder, `.exe`, `.lnk` shortcut, or `main-bundle.js` |
+| `-ConfigDir "<path>"` | Optional explicit `TTStore` config directory override (defaults to `%AppData%\TikTok LIVE Studio\TTStore`) |
 
-If you run into any of these issues — or want to report whether the 60s fix resolved your freezes — please open a **GitHub Issue** with your GPU, OS, monitor setup, and TTLS version.
+Bundle flags and diagnostics/config flags can be combined sequentially in a single command:
+
+```powershell
+# Apply all 3 fixes and back up scenes/settings in one command
+.\ttls-toolkit.ps1 -All -BackupConfig
+
+# Full read-only bundle + registry/config health check
+.\ttls-toolkit.ps1 -Check -Diagnostics
+
+# Target a custom installation folder explicitly
+.\ttls-toolkit.ps1 -Apply -BundlePath "C:\Path\To\TikTok LIVE Studio"
+```
+
+</details>
+
+> Found a bug, new TTLS build break, or want to share whether the fixes helped on your PC? Open a **GitHub Issue** with your GPU, OS, monitor setup, and TTLS version.
 
 ---
 
@@ -129,5 +158,6 @@ Released under the [MIT License](LICENSE).
 
 This is an **unofficial, community-made client modification** that edits TikTok LIVE Studio's local JavaScript bundle (`main-bundle.js`). Modifying third-party client files may violate TikTok's Terms of Service — **use at your own risk**.
 
-- This tool **never touches** your game files (e.g. `osu!.exe`), Windows registry, drivers, or system settings.
-- It **only** addresses the recurring **60-second `ls_config.GetMonitorInfos` freeze** inside TikTok LIVE Studio. It will not fix unrelated GPU bottlenecks, capture misconfigurations, or network drops.
+- This tool **never touches** your game files (e.g. `osu!.exe`), GPU drivers, or TikTok account credentials (`login.json`).
+- Patch options (`[1]`–`[3]`) modify only `main-bundle.js` inside your TTLS folder. The optional Windows 11 blank-screen repair (`[4]` / `-FixJsonMime`) modifies only the `.json` `Content Type` registry value when you explicitly run it, after saving a `.reg` backup first.
+- These fixes target specific TTLS bugs (60s `GetMonitorInfos` freeze, `AISDK_Server.exe` GPU/respawn, silent background updates, Win11 `.json` MIME blank UI, and corrupted scene JSON). They will not fix unrelated GPU bottlenecks, encoder overloads, or network drops.
