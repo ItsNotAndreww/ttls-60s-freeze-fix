@@ -27,6 +27,11 @@ Every **60.00 seconds**, `ls_config.GetMonitorInfos` triggers a synchronous disp
 ### What This Fix Does
 This patcher **does not delete any functions** or modify Windows, drivers, or game files. It only changes that single `setInterval` period from **60 seconds** (`1e3*60` / `60000` / `6e4`) to **6 hours** (`216e5` = `21,600,000 ms`, safely below the 32-bit timer overflow limit).
 
+### Does This Affect Every PC?
+The 60-second `ls_config.GetMonitorInfos` poll runs in every TikTok LIVE Studio installation, **but its real-world impact is setup-dependent (PC by PC)**. On some GPU/driver/monitor/fullscreen combinations it triggers a harsh 50–80 ms freeze every minute, while on other setups it passes quietly with little to no noticeable stutter.
+
+If you are getting rhythmic ~60-second hitches or freezes while TTLS is open, this fix targets that exact cause. If TTLS already runs smoothly on your machine, you don't need it.
+
 ---
 
 ## PresentMon Benchmark Proof (A / B / E)
@@ -102,6 +107,19 @@ Future TTLS updates install a fresh `main-bundle.js`. Simply close TTLS and run 
 - **Idempotent & update-safe backups:** Running Apply on an already-patched file never touches `main-bundle.js` or `.bak`. If an in-place TTLS update replaces `main-bundle.js` with a fresh unpatched version in the same folder, the previous `.bak` is archived by SHA-256 and `main-bundle.js.bak` is updated to the new unpatched original so `Restore Backup` always matches your installed version.
 - **Process & tray guard:** Refuses to modify files while `TikTok LIVE Studio`, `MediaSDK_Server`, `AISDK_Server`, or any executable running from the TTLS install directory is still open (including system tray).
 - **Clean permission check:** Checks write access upfront and gives a clear "Run as administrator" instruction instead of crashing on protected folders like `Program Files`.
+
+---
+
+## Under Investigation (v2.0 Roadmap)
+
+The following community-reported TikTok LIVE Studio issues are currently under investigation for a potential modular v2.0 patcher (**not promised until verified with reproducible tests**):
+
+- **`AISDK_server` high GPU usage (70–100%)** and automatic process respawning even when AI/beauty filters are disabled.
+- **30 Hz preview & open-window micro-stalls** — testing whether TTLS's built-in "Turn Off LIVE Preview" toggle fully eliminates the ~30 Hz GPU stalls compared to minimizing, and investigating open-window UI throttling / Co-Host auto-reenable behavior.
+- **One-click Windows diagnostics/fixes** for common TTLS breakages (the Windows 11 `.json` MIME registry blank-UI bug and corrupted scene/source configs causing startup/runtime freezes).
+- **Forced silent auto-updates** and **hidden audio processing flags**.
+
+If you run into any of these issues — or want to report whether the 60s fix resolved your freezes — please open a **GitHub Issue** with your GPU, OS, monitor setup, and TTLS version.
 
 ---
 

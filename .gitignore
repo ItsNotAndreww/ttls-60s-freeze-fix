@@ -1,0 +1,6 @@
+# Local reverse-engineering / forensics notes (do not publish)
+ttls_v2_forensics.md
+
+# Local temporary / backup artifacts
+*.bak
+*.tmp
