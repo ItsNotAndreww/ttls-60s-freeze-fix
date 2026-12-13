@@ -1,4 +1,4 @@
-# TikTok LIVE Studio — Freeze Fix & Toolkit (v2.0.0)
+# TikTok LIVE Studio — Freeze Fix & Toolkit (v2.0.1)
 
 Fixes the recurring **60-second game freeze / stutter** caused by **TikTok LIVE Studio (TTLS)**, plus optional 1-key fixes for **AI process GPU spikes**, **silent background updates**, **Windows 11 blank/white screens**, and **scene backups**.
 
@@ -55,6 +55,7 @@ Double-clicking `RUN_TOOLKIT.bat` opens one simple menu showing live `[ON ]` / `
 - **What happens when TikTok LIVE Studio updates?** Updates replace `main-bundle.js` with a fresh copy. Just close TTLS and run `RUN_TOOLKIT.bat` again — the script dynamically locates the targets without hardcoded names (and aborts safely with zero changes if TikTok ever fixes or rewrites them).
 - **Does it touch my games or TikTok login?** Never. Game files (like `osu!.exe`), GPU drivers, and `login.json` are never read or modified.
 - **Does this affect every PC?** The 60-second `ls_config.GetMonitorInfos` poll runs in every TTLS install, **but real-world impact is setup-dependent (PC by PC)**. On some GPU/driver/monitor/fullscreen combos it causes a harsh 50–80 ms freeze every minute; on others it passes quietly. If TTLS already runs smoothly on your PC, you don't need this.
+- **I saw "Files may have been lost — Try reinstalling" after TTLS crashed. Did the toolkit break my install?** **No — do NOT reinstall.** Whenever TikTok LIVE Studio crashes for any reason, `tt_crash_reporter.exe` checks `md5.json` and drops a one-shot `.flag` file in `%TEMP%\TikTok LIVE Studio\` (this even happens on a 100% unpatched stock install because TTLS modifies its own `ttnet.json`). When `Launcher.exe` shows that popup, it automatically deletes the `.flag` file — just close the dialog and launch TikTok LIVE Studio again normally (or press **`[R]`** in the toolkit to clear it).
 - **Tip for lower GPU overhead while gaming:** Click TTLS's built-in bottom-toolbar **"Turn Off LIVE Preview"** button (in PresentMon testing it dropped `MsRenderPresentLatency` P99 from `0.56 ms` to `0.21 ms`, matching Minimized `0.22 ms`, without having to minimize the window).
 
 ---

@@ -1,6 +1,6 @@
 @echo off
 setlocal
-title TikTok LIVE Studio - Freeze Fix and Toolkit (v2.0.0)
+title TikTok LIVE Studio - Freeze Fix and Toolkit (v2.0.1)
 
 set "SCRIPT_PATH=%~dp0ttls-toolkit.ps1"
 if exist "%SCRIPT_PATH%" goto :run_ps

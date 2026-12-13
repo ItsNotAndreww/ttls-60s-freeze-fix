@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Modular patcher & diagnostics toolkit (v2.0.0) for TikTok LIVE Studio.
+    Modular patcher & diagnostics toolkit (v2.0.1) for TikTok LIVE Studio.
     Core fix eliminates the recurring 60-second ls_config.GetMonitorInfos freeze;
     optional modules disable AISDK_Server.exe GPU/respawn and block silent background
     auto-updates, plus safe Windows 11 .json MIME and TTStore config diagnostics/repair.
@@ -70,7 +70,7 @@
 
 .EXAMPLE
     .\ttls-toolkit.ps1
-    Launches the interactive v2.0.0 menu.
+    Launches the interactive v2.0.1 menu.
 
 .EXAMPLE
     .\ttls-toolkit.ps1 -Check
@@ -108,13 +108,17 @@ $ErrorActionPreference = 'Stop'
 # ==============================================================================
 # Constants
 # ==============================================================================
-$SCRIPT_VERSION      = '2.0.0'
+$SCRIPT_VERSION      = '2.0.1'
 $PATCHED_INTERVAL    = '216e5'          # 21,600,000 ms = 6 hours (< 2^31-1 ms limit)
 $TAG_AISDK_OFF       = '/*TTLS_FIX_AISDK_OFF*/'
 $TAG_NO_SILENT_UPD   = '/*TTLS_FIX_NO_SILENT_UPDATE*/'
 $MAX_BUNDLE_BYTES    = 50 * 1024 * 1024 # 50 MB safety cap (real main-bundle.js is ~7-10 MB)
 $TTSTORE_ALLOWLIST   = @('services.json', 'localStore.json')
 $TTSTORE_BACKUP_DIR  = '_ttls_fix_backups'
+$STALE_CRASH_FLAGS   = @(
+    'TikTok LIVE Studio.exe.flag',
+    'install_check_file_failed.flag'
+)
 $TTLS_PROCESS_NAMES  = @(
     'TikTok LIVE Studio',
     'TikTok LIVE Studio Launcher',
@@ -2222,14 +2226,60 @@ function Get-TTStoreHealth {
     return [pscustomobject]$res
 }
 
+function Resolve-CrashFlagDir {
+    param([string]$OverrideDir = '')
+    if (-not [string]::IsNullOrWhiteSpace($OverrideDir)) {
+        return $OverrideDir.Trim()
+    }
+    return (Join-Path -Path ([System.IO.Path]::GetTempPath()) -ChildPath 'TikTok LIVE Studio')
+}
+
+function Get-StaleCrashFlags {
+    param([string]$OverrideDir = '')
+    $dir   = Resolve-CrashFlagDir -OverrideDir $OverrideDir
+    $found = New-Object System.Collections.Generic.List[object]
+    if ([string]::IsNullOrWhiteSpace($dir) -or (-not (Test-Path -LiteralPath $dir -PathType Container -ErrorAction SilentlyContinue))) {
+        return $found.ToArray()
+    }
+    foreach ($fn in $STALE_CRASH_FLAGS) {
+        $fp = Join-Path -Path $dir -ChildPath $fn
+        if (Test-Path -LiteralPath $fp -PathType Leaf -ErrorAction SilentlyContinue) {
+            $found.Add([pscustomobject]@{
+                Name = $fn
+                Path = $fp
+            })
+        }
+    }
+    return $found.ToArray()
+}
+
+function Clear-StaleCrashFlags {
+    param([string]$OverrideDir = '')
+    $found   = @(Get-StaleCrashFlags -OverrideDir $OverrideDir)
+    $removed = New-Object System.Collections.Generic.List[object]
+    foreach ($item in $found) {
+        try {
+            Remove-Item -LiteralPath $item.Path -Force -ErrorAction Stop
+            if (-not (Test-Path -LiteralPath $item.Path -PathType Leaf -ErrorAction SilentlyContinue)) {
+                $removed.Add($item)
+            }
+        }
+        catch {
+            # Non-fatal: never fail bundle revert if a temp flag is locked
+        }
+    }
+    return $removed.ToArray()
+}
+
 function Show-DiagnosticsSummary {
     param(
         [string]$OverrideConfigDir = '',
         [switch]$Compact
     )
 
-    $mime   = Get-JsonMimeStatus
-    $health = Get-TTStoreHealth -OverrideConfigDir $OverrideConfigDir
+    $mime       = Get-JsonMimeStatus
+    $staleFlags = @(Get-StaleCrashFlags)
+    $health     = Get-TTStoreHealth -OverrideConfigDir $OverrideConfigDir
 
     if (-not $Compact) {
         Write-Host ''
@@ -2244,6 +2294,17 @@ function Show-DiagnosticsSummary {
     if (-not $Compact) {
         Write-Host ("      HKCU\.json            : {0}" -f $(if ($mime.HKCU.Value) { $mime.HKCU.Value } elseif ($mime.HKCU.KeyExists) { '<not set>' } else { '<key absent>' })) -ForegroundColor DarkGray
         Write-Host ("      HKLM\.json            : {0}" -f $(if ($mime.HKLM.Value) { $mime.HKLM.Value } elseif ($mime.HKLM.KeyExists) { '<not set>' } else { '<key absent>' })) -ForegroundColor DarkGray
+    }
+
+    if ($staleFlags.Count -gt 0) {
+        $flagNames = ($staleFlags | ForEach-Object { $_.Name }) -join ', '
+        Write-Host ("    Stale Crash Flag(s)     : [FOUND] {0}" -f $flagNames) -ForegroundColor Yellow
+        if (-not $Compact) {
+            Write-Host '                              (Causes a one-shot "Files may have been lost" popup on next launch; press [R] or launch twice to clear.)' -ForegroundColor DarkYellow
+        }
+    }
+    else {
+        Write-Host '    Stale Crash Flag(s)     : [OK] None' -ForegroundColor Green
     }
 
     if (-not $health.Exists) {
@@ -2821,9 +2882,14 @@ function Invoke-RevertAction {
             return 1
         }
 
+        $clearedFlags = @(Clear-StaleCrashFlags)
+
         if ($Quiet) {
             Write-Host ''
             Write-Ok 'All fixes undone - original TikTok LIVE Studio file restored.'
+            if ($clearedFlags.Count -gt 0) {
+                Write-Info 'Cleared stale crash flag(s) to prevent "Files may have been lost" popup.'
+            }
             return 0
         }
 
@@ -2832,6 +2898,10 @@ function Invoke-RevertAction {
         Write-Host "  Restored from    : $bakPath" -ForegroundColor Gray
         Write-Host "  Previous SHA-256 : $beforeSha" -ForegroundColor Gray
         Write-Host "  Restored SHA-256 : $restoredSha" -ForegroundColor Green
+        if ($clearedFlags.Count -gt 0) {
+            $clearedNames = ($clearedFlags | ForEach-Object { $_.Name }) -join ', '
+            Write-Ok "Cleared stale crash flag(s): $clearedNames"
+        }
         return 0
     }
     catch {
