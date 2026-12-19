@@ -37,7 +37,7 @@ Double-clicking `RUN_TOOLKIT.bat` opens one simple menu showing live `[ON ]` / `
 | Key | Option | What it does |
 | :---: | --- | --- |
 | **`[1]`** | **60s Lag/Freeze Fix** | Stops the 1-minute game stutter by changing TTLS's 60-second monitor check to 6 hours. Safe default — disables zero features. |
-| **`[2]`** | **Stop AI Process (AISDK)** *(Opt-in)* | Stops `AISDK_Server.exe` from launching/respawning and spiking GPU usage. **Tradeoff:** disables optional Auto-Bleep, VLM Highlights, and Gesture/Body Vibe Triggers (camera beauty filters & Go LIVE still work normally). |
+| **`[2]`** | **Stop AI Process (AISDK)** *(Opt-in)* | Stops `AISDK_Server.exe` from launching/respawning and spiking GPU usage. Disables local AISDK-only features — see full breakdown below. |
 | **`[3]`** | **Block Silent Background Updates** *(Opt-in)* | Stops TTLS from polling and silently overwriting itself mid-session (`--back-update`). **Tradeoff:** normal startup updates (`--front-update`) still trigger when TikTok pushes a new release so you won't get locked out by `version_too_low`. |
 | **`[A]`** | **Apply All 3 Fixes** | Turns `[1]`, `[2]`, and `[3]` ON together in one step. |
 | **`[R]`** | **Undo All Fixes** | Restores your exact untouched original TTLS file from the automatic backup. |
@@ -46,6 +46,17 @@ Double-clicking `RUN_TOOLKIT.bat` opens one simple menu showing live `[ON ]` / `
 | **`[6]`** | **Restore Scenes Backup** | Restores a saved scene/settings backup if TTLS configs ever get corrupted (close TTLS first; never touches `login.json`). |
 | **`[7]`** | **Technical Status Report** | Full read-only report of patch anchors, SHA-256 hashes, Windows `.json` registry, and config health. |
 | **`[8]`** | **Change Install Folder** | Pick another TTLS folder or drag-and-drop your install folder, `.exe`, shortcut, or `main-bundle.js`. |
+
+### Blocking `AISDK_Server.exe` (`[2]`): What Stops Working vs. What Keeps Working
+
+| Stops working (AISDK-only local features) | Keeps working 100% (MediaSDK / EffectSDK / server-side) |
+| --- | --- |
+| Local Auto-Bleep / Profanity Mute (SherpaASR) | Going LIVE, NVENC/H264/H265 encoding & RTMP/Lyrax streaming |
+| Local VLM & OCR Auto-Highlights / Game-Moment Detection | Regular webcam AR/beauty filters, makeup, skin smoothing & virtual background / matting |
+| Gesture / Hand & Body Vibe Triggers | Manual Instant Replay & server-side LIVE Highlights |
+| Local Audio VAD telemetry & Language ID (LID) | Mic Noise Suppression, Echo Cancellation & AGC |
+| Local Singing/Emotion detection & Audio Fingerprinting | Cloud Bleep (when active server-side) |
+| Local Co-Host Friend Recommender (XGBoost) & AISDK face-detection helper | All scene, game, window, camera & browser capture, chat & alerts |
 
 ---
 
@@ -56,6 +67,7 @@ Double-clicking `RUN_TOOLKIT.bat` opens one simple menu showing live `[ON ]` / `
 - **Does it touch my games or TikTok login?** Never. Game files (like `osu!.exe`), GPU drivers, and `login.json` are never read or modified.
 - **Does this affect every PC?** The 60-second `ls_config.GetMonitorInfos` poll runs in every TTLS install, **but real-world impact is setup-dependent (PC by PC)**. On some GPU/driver/monitor/fullscreen combos it causes a harsh 50–80 ms freeze every minute; on others it passes quietly. If TTLS already runs smoothly on your PC, you don't need this.
 - **I saw "Files may have been lost — Try reinstalling" after TTLS crashed. Did the toolkit break my install?** **No — do NOT reinstall.** Whenever TikTok LIVE Studio crashes for any reason, `tt_crash_reporter.exe` checks `md5.json` and drops a one-shot `.flag` file in `%TEMP%\TikTok LIVE Studio\` (this even happens on a 100% unpatched stock install because TTLS modifies its own `ttnet.json`). When `Launcher.exe` shows that popup, it automatically deletes the `.flag` file — just close the dialog and launch TikTok LIVE Studio again normally (or press **`[R]`** in the toolkit to clear it).
+- **Does `[2]` fix Error `0xc0000142` (`STATUS_DLL_INIT_FAILED`) popups?** **Yes — if `AISDK_Server.exe` is the binary crashing.** Blocking it prevents `AISDK_Client.node` from ever loading and `AISDK_Server.exe` from ever spawning, which stops both the `0xc0000142` crash popup and its infinite respawn loop completely. **Caveat:** it will **not** fix `0xc0000142` caused by other TTLS binaries (such as `MediaSDK_Server.exe`) if the root cause on your PC is a corrupted VC++ runtime, broken GPU driver, or an antivirus/overlay DLL hook.
 - **Tip for lower GPU overhead while gaming:** Click TTLS's built-in bottom-toolbar **"Turn Off LIVE Preview"** button (in PresentMon testing it dropped `MsRenderPresentLatency` P99 from `0.56 ms` to `0.21 ms`, matching Minimized `0.22 ms`, without having to minimize the window).
 
 ---
